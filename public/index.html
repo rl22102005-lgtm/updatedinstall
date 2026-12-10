@@ -155,9 +155,9 @@ body.pos .app{max-width:none;padding:0}
 .pos-left .scan-row input{font-size:18px;padding:15px 16px}
 .pos-left .scan-row .btn{padding:0 20px}
 .cart{flex:1;min-height:0;overflow:auto;margin-top:12px}
-.cart-head,.cart-row{display:grid;grid-template-columns:minmax(0,1fr) 90px 140px 100px 34px;gap:10px;align-items:center;padding:10px 6px}
+.cart-head,.cart-row{display:grid;grid-template-columns:110px minmax(0,1fr) 92px 104px 96px 108px 34px;gap:10px;align-items:center;padding:8px 6px}
 .cart-head{font-size:12px;color:var(--muted);border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:1}
-.cart-head span:nth-child(2),.cart-head span:nth-child(4){text-align:right}.cart-head span:nth-child(3){text-align:center}
+.cart-head span:nth-child(n+3):nth-child(-n+6){text-align:right}
 .cart-row{border-bottom:1px solid var(--border)}
 .cart-row .name{font-weight:650}.cart-row small{color:var(--muted);display:block;margin-top:2px}
 .cart-row .cprice{text-align:right;color:var(--muted)}.cart-row .camt{text-align:right;font-weight:700}
@@ -187,12 +187,30 @@ body.pos .app{max-width:none;padding:0}
   .ptotal b{font-size:28px}.pos-paybar .checkout{padding:14px;margin-top:6px}
 }
 @media(max-width:420px){.pos-cust,.more{grid-template-columns:1fr}}
+
+/* ===== billing table: editable cells + selected row ===== */
+.cart-row.sel{background:#e9f5ee;box-shadow:inset 4px 0 0 var(--green)}
+.cart-row .cbar{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cart-row .cell::before{display:none}
+.ced{width:100%;text-align:right;padding:8px 9px;font-size:15px;border-radius:8px;font-variant-numeric:tabular-nums}
+.cq{display:flex;align-items:center;gap:4px}.cq .u{font-size:12px;color:var(--muted)}
+.keyhint{font-size:12px;color:var(--muted);margin-top:8px}.keyhint b{background:#ececE8;color:#333;border-radius:5px;padding:1px 6px;font-weight:650;margin-right:2px}
+.hdr-actions{display:flex;gap:8px}
+.toast.bad{background:var(--red)}
+@media(max-width:800px){
+  .keyhint,.cart-row .cbar,.pos-top button[onclick="toggleFs()"]{display:none}
+  .cart-row{grid-template-columns:1fr 1fr 1fr 34px;grid-template-areas:"i i i x" "m p q q" "a a a a"}
+  .cart-row .cell::before{display:block;content:attr(data-l);font-size:11px;color:var(--muted);margin-bottom:2px}
+  .cart-row .cell:nth-of-type(1){grid-area:m}.cart-row .cell:nth-of-type(2){grid-area:p}.cart-row .cq{grid-area:q;display:block}
+  .cart-row .camt{text-align:right}
+}
 </style>
 </head>
 <body>
 <div class="app">
 <header>
   <div class="brand">Stock<span>Desk.</span></div>
+  <div class="hdr-actions"><button class="btn secondary small" onclick="openSettings()">⚙ Settings</button><button class="btn secondary small" onclick="lockPos()">🔒 Lock</button></div>
 </header>
 
 <nav>
@@ -221,18 +239,19 @@ body.pos .app{max-width:none;padding:0}
 
 <!-- BILLING: dedicated POS screen (opens in its own window) -->
 <section class="page" id="billing">
-  <div class="pos-top"><div class="brand">Stock<span>Desk.</span></div><div class="bill-tabs" id="billTabs"></div><button class="btn secondary small" onclick="toggleFs()">⛶ Full screen</button><button class="btn secondary small" onclick="leavePos()">← Main app</button></div>
+  <div class="pos-top"><div class="brand">Stock<span>Desk.</span></div><div class="bill-tabs" id="billTabs"></div><button class="btn secondary small" onclick="openSettings()" title="Settings">⚙</button><button class="btn secondary small" onclick="lockPos()" title="Lock the POS">🔒 Lock</button><button class="btn secondary small" onclick="toggleFs()">⛶ Full screen</button><button class="btn secondary small" onclick="leavePos()">← Main app</button></div>
   <div class="pos-main">
     <div class="pos-left">
       <div class="scan-row">
-        <input id="billBarcode" placeholder="Scan barcode or search item" autocomplete="off" oninput="showSuggest()" onkeydown="if(event.key==='Enter')addByBarcode()">
+        <input id="billBarcode" placeholder="Scan barcode / item code   (F2)" autocomplete="off" autocapitalize="off" spellcheck="false">
         <button class="btn" data-cam onclick="startScanner('bill')">📷</button>
         <div class="suggest" id="suggest"></div>
       </div>
+      <div class="keyhint"><b>F2</b>Scan <b>↑↓</b>Select <b>F3</b>Price <b>F4</b>Qty <b>Del</b>Remove <b>F9</b>Pay <b>Esc</b>Cancel</div>
       <div class="cart">
-        <div class="cart-head"><span>Item</span><span>Price</span><span>Qty</span><span>Amount</span><span></span></div>
+        <div class="cart-head"><span>Barcode</span><span>Item</span><span>MRP</span><span>Price</span><span>Qty</span><span>Total</span><span></span></div>
         <div id="cartList"></div>
-        <div id="cartEmpty" class="empty">Scan a barcode or search to start the bill</div>
+        <div id="cartEmpty" class="empty">Scan a barcode to start the bill</div>
       </div>
       <div class="pos-foot" id="custBox" style="display:none">
         <div class="pos-cust"><input id="customerName" placeholder="Customer name (optional)" oninput="saveCustomer()"><input id="customerPhone" placeholder="Phone (optional)" inputmode="tel" oninput="saveCustomer()"></div>
@@ -420,6 +439,20 @@ body.pos .app{max-width:none;padding:0}
 </div></div>
 
 <!-- WEIGH MODAL -->
+<div class="modal-backdrop" id="settingsModal" style="z-index:60"><div class="modal">
+  <h2>Settings</h2>
+  <div class="sub" id="pwState" style="margin:-10px 0 14px"></div>
+  <div style="display:grid;gap:10px">
+    <input id="pwCur" type="password" autocomplete="current-password" placeholder="Current password">
+    <input id="pwNew" type="password" autocomplete="new-password" placeholder="New password (at least 4 characters)">
+    <input id="pwNew2" type="password" autocomplete="new-password" placeholder="Confirm new password" onkeydown="if(event.key==='Enter')savePassword()">
+    <div class="sub" id="pwMsg" style="min-height:18px"></div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn secondary" onclick="closeSettings()">Close</button>
+    <button class="btn green" onclick="savePassword()">Save password</button>
+  </div>
+</div></div>
 <div class="modal-backdrop" id="weighModal" style="z-index:45">
 <div class="modal">
   <h2 id="wName">Weight</h2>
@@ -507,7 +540,7 @@ body.pos .app{max-width:none;padding:0}
 const POS=/[?&]pos=1/.test(location.search);
 const PRODUCT_KEY="inventory_products",SALES_KEY="sales_bills",BILLS_KEY="open_bills",SUPPLIERS_KEY="suppliers",COUPONS_KEY="coupons";
 let products=load(PRODUCT_KEY,[]),sales=load(SALES_KEY,[]),bills=load(BILLS_KEY,[]),suppliers=load(SUPPLIERS_KEY,[]),coupons=load(COUPONS_KEY,[]);
-let activeId=null,billCounter=0,scanner=null,scannerTarget=null,scannerBusy=false;
+let selId=null,activeId=null,billCounter=0,scanner=null,scannerTarget=null,scannerBusy=false;
 
 function load(k,f){try{const d=JSON.parse(localStorage.getItem(k));return Array.isArray(d)?d:f}catch{return f}}
 const saveProducts=()=>localStorage.setItem(PRODUCT_KEY,JSON.stringify(products));
@@ -519,7 +552,7 @@ const $=id=>document.getElementById(id);
 const money=n=>"₹"+Number(n||0).toFixed(2);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
 const makeId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-function toast(m){const e=$("toast");e.textContent=m;e.classList.add("show");clearTimeout(window.tt);window.tt=setTimeout(()=>e.classList.remove("show"),2500)}
+function toast(m,bad){const e=$("toast");e.textContent=m;e.classList.toggle("bad",!!bad);e.classList.add("show");if(bad)beep();clearTimeout(window.tt);window.tt=setTimeout(()=>e.classList.remove("show"),2500)}
 
 /* NAV */
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>{
@@ -538,7 +571,7 @@ function newBill(){
   bills.push(b);activeId=b.id;saveBills();return b;
 }
 const cur=()=>bills.find(b=>b.id===activeId)||bills[0];
-function switchBill(id){activeId=id;renderBilling();$("billBarcode").value="";$("suggest").classList.remove("show")}
+function switchBill(id){activeId=id;selId=null;renderBilling();$("billBarcode").value="";$("suggest").classList.remove("show")}
 function addBill(){
   const c=cur();
   if(c&&!c.items.length&&!c.name&&!c.phone){toast("Current bill is empty");return}
@@ -585,26 +618,21 @@ function addProduct(p){
   $("billBarcode").value="";$("suggest").classList.remove("show");
   if(p.unit==="kg")return openWeigh(p.id);
   const c=cur(),ex=c.items.find(x=>x.productId===p.id);
-  if(ex)ex.qty++;else c.items.push({productId:p.id,name:p.name,barcode:p.barcode,unit:"pcs",mrp:Number(p.mrp)||0,price:Number(p.price),tax:Number(p.tax)||0,qty:1});
+  selId=p.id;
+  if(ex)ex.qty++;else c.items.push({productId:p.id,name:p.name,barcode:p.barcode,itemCode:p.itemCode||"",unit:"pcs",mrp:Number(p.mrp)||0,price:Number(p.price),tax:Number(p.tax)||0,qty:1});
   saveBills();renderBilling();toast(p.name+" added");focusScan();
 }
 function addByBarcode(){
-  const v=$("billBarcode").value.trim();
-  if(!v){toast("Enter a barcode");return}
-  const p=products.find(x=>String(x.barcode||"").trim()===v);
-  if(p)return addProduct(p);
-  const m=matches(v);
-  if(m.length===1)return addProduct(m[0]);
-  toast(m.length?"Pick from the list":"Product not found");
+  const inp=$("billBarcode"),v=inp.value.trim();
+  if(!v)return;                 // an empty Enter does nothing: this is what stops a double Enter from adding twice
+  inp.value="";                 // clear first, so the box is ready for the next scan straight away
+  const q=v.toLowerCase();      // barcode / item code only: no product-name search
+  const p=products.find(x=>String(x.barcode||"").trim().toLowerCase()===q)||products.find(x=>String(x.itemCode||"").trim().toLowerCase()===q);
+  if(!p){toast("Item not found: "+v,true);focusScanNow();return}
+  addProduct(p);
 }
 const matches=q=>{q=q.toLowerCase();return products.filter(p=>p.name.toLowerCase().includes(q)||(p.barcode||"").toLowerCase().includes(q)).slice(0,6)};
-function showSuggest(){
-  const v=$("billBarcode").value.trim(),s=$("suggest");
-  if(!v){s.classList.remove("show");return}
-  const m=matches(v);
-  s.innerHTML=m.length?m.map(p=>`<button onclick="addProduct(products.find(x=>x.id==='${p.id}'))"><span>${esc(p.name)}<br><small class="muted">${fmtQty(p.qty,p.unit)} in stock</small></span><strong>${money(p.price)}${unitTag(p)}</strong></button>`).join(""):`<div class="empty" style="padding:14px">No match</div>`;
-  s.classList.add("show");
-}
+function showSuggest(){}  // name search removed: barcode / item code only
 function changeQty(id,d){
   const c=cur(),i=c.items.find(x=>x.productId===id),p=products.find(x=>x.id===id);if(!i)return;
   const n=i.qty+d;
@@ -626,13 +654,14 @@ function openWeigh(id){
 }
 const closeWeigh=()=>$("weighModal").classList.remove("show");
 const weighKg=()=>{const v=Number($("wQty").value)||0;return $("wUnit").value==="g"?v/1000:v};
-function calcWeigh(){const p=products.find(x=>x.id===weighId);$("wTotal").textContent=money((p?p.price:0)*weighKg())}
+function calcWeigh(){const p=products.find(x=>x.id===weighId),ex=cur().items.find(x=>x.productId===weighId);$("wTotal").textContent=money((ex&&ex.pe?ex.price:(p?p.price:0))*weighKg())}
 function confirmWeigh(){
   const p=products.find(x=>x.id===weighId),kg=Math.round(weighKg()*1000)/1000;
   if(!(kg>0)){toast("Enter weight");return}
   const c=cur(),ex=c.items.find(x=>x.productId===p.id);
-  if(ex){ex.qty=kg;ex.price=Number(p.price)}
-  else c.items.push({productId:p.id,name:p.name,barcode:p.barcode,unit:"kg",mrp:Number(p.mrp)||0,price:Number(p.price),tax:Number(p.tax)||0,qty:kg});
+  selId=p.id;
+  if(ex){ex.qty=kg;if(!ex.pe)ex.price=Number(p.price)}
+  else c.items.push({productId:p.id,name:p.name,barcode:p.barcode,itemCode:p.itemCode||"",unit:"kg",mrp:Number(p.mrp)||0,price:Number(p.price),tax:Number(p.tax)||0,qty:kg});
   saveBills();closeWeigh();renderBilling();focusScan();
 }
 
@@ -640,13 +669,7 @@ function renderBilling(){
   const c=cur();
   if(document.activeElement!==$("customerName"))$("customerName").value=c.name;if(document.activeElement!==$("customerPhone"))$("customerPhone").value=c.phone;document.querySelectorAll("#paySeg button").forEach(x=>x.classList.toggle("on",x.dataset.p===c.payment));
   $("cartEmpty").style.display=c.items.length?"none":"block";
-  $("cartList").innerHTML=c.items.map(i=>{
-    const kg=i.unit==="kg",id=i.productId;
-    return `<div class="cart-row"><div class="ci"><div class="name">${esc(i.name)}</div><small>${i.tax?i.tax+"% tax":"No tax"}${kg?" · per kg":""}</small></div>
-      <div class="cprice">${money(i.price)}</div>
-      ${kg?`<button class="btn secondary small" onclick="openWeigh('${id}')">⚖ ${fmtQty(i.qty,"kg")}</button>`
-      :`<div class="qty"><button onclick="changeQty('${id}',-1)">−</button><input class="qin" type="number" inputmode="numeric" min="1" step="1" value="${i.qty}" onchange="setQty('${id}',this.value)"><button onclick="changeQty('${id}',1)">+</button></div>`}
-      <div class="camt">${money(i.price*i.qty)}</div><button class="xbtn" title="Remove" onclick="removeItem('${id}')">✕</button></div>`}).join("");
+  renderCart(c);
   const t=billTotals(c);
   $("billItemCount").textContent=t.count;$("billSubtotal").textContent=money(t.subtotal);
   $("billTax").textContent=money(t.tax);$("billTotal").textContent=money(t.total);
@@ -1300,7 +1323,7 @@ function leavePos(){
 function toggleFs(){
   const d=document;
   if(d.fullscreenElement)d.exitFullscreen();
-  else if(d.documentElement.requestFullscreen)d.documentElement.requestFullscreen().catch(()=>{});
+  else if(d.documentElement.requestFullscreen)d.documentElement.requestFullscreen().then(lockEsc).catch(()=>{});
 }
 function setPay(m){cur().payment=m;saveBills();renderBilling()}
 function setQty(id,v){const i=cur().items.find(x=>x.productId===id),n=Math.floor(Number(v));if(i&&n>0)i.qty=n;saveBills();renderBilling()}
@@ -1309,7 +1332,7 @@ if(POS){
   document.body.classList.add("pos");document.title="Billing · StockDesk";
   document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));$("billing").classList.add("active");
   // browsers only allow fullscreen after a click/keypress, so go fullscreen on the first one (scanner keystrokes count)
-  if(desktop()){const go=()=>{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})};
+  if(desktop()){const go=()=>{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().then(lockEsc).catch(()=>{})};
     addEventListener("pointerdown",go,{once:true,capture:true});addEventListener("keydown",go,{once:true,capture:true})}
 }
 // both windows share one localStorage: pick up changes made by the other window
@@ -1326,6 +1349,134 @@ window.addEventListener("storage",e=>{
   }else return;
   renderAll();
 });
+
+/* ===== BILLING: EDITABLE LINES + KEYBOARD ===== */
+const fnum=(v,d)=>(Math.round((Number(v)||0)*Math.pow(10,d))/Math.pow(10,d)).toFixed(d);
+const fq=i=>i.unit==="kg"?String(+Number(i.qty).toFixed(3)):String(i.qty);
+let audioCtx=null;
+function beep(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=220;g.gain.value=.08;o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.18)}catch(e){}}
+const lockEsc=()=>{try{navigator.keyboard&&navigator.keyboard.lock&&navigator.keyboard.lock(["Escape"]).catch(()=>{})}catch(e){}}; // in full screen, Esc then needs a long press to leave it
+function focusScanNow(){const b=$("billBarcode");b.focus();b.select()}
+function renderCart(c){
+  if(!c.items.some(x=>x.productId===selId))selId=c.items.length?c.items[c.items.length-1].productId:null;
+  const box=$("cartList"),ae=document.activeElement;let keep=null;
+  if(ae&&ae.classList&&ae.classList.contains("ced")&&box.contains(ae))keep={id:ae.dataset.id,f:ae.dataset.f,v:ae.value,a:ae.selectionStart,b:ae.selectionEnd};
+  box.innerHTML=c.items.map(i=>{
+    const kg=i.unit==="kg",id=i.productId,code=i.barcode||i.itemCode||"";
+    const cell=(f,l,v)=>`<div class="cell" data-l="${l}"><input class="ced" data-id="${id}" data-f="${f}" data-orig="${v}" value="${v}" inputmode="decimal" autocomplete="off" spellcheck="false"></div>`;
+    return `<div class="cart-row${id===selId?" sel":""}" data-id="${id}">
+      <div class="cbar" title="${esc(code)}">${esc(code)||"—"}</div>
+      <div class="ci"><div class="name">${esc(i.name)}</div><small>${i.tax?i.tax+"% tax":"No tax"}${kg?" · per kg":""}${i.pe?" · price edited":""}</small></div>
+      ${cell("mrp","MRP",fnum(i.mrp,2))}${cell("price","Price",fnum(i.price,2))}
+      <div class="cell cq" data-l="Qty"><input class="ced" data-id="${id}" data-f="qty" data-orig="${fq(i)}" value="${fq(i)}" inputmode="decimal" autocomplete="off" spellcheck="false">${kg?'<span class="u">kg</span>':""}</div>
+      <div class="camt" data-l="Total">${money(i.price*i.qty)}</div>
+      <button class="xbtn" tabindex="-1" title="Remove (Del)" onclick="removeItem('${id}')">✕</button></div>`}).join("");
+  if(keep){const n=box.querySelector(`.ced[data-id="${keep.id}"][data-f="${keep.f}"]`);if(n){n.value=keep.v;n.focus();try{n.setSelectionRange(keep.a,keep.b)}catch(e){}}}
+  else{const s=box.querySelector(".cart-row.sel");if(s)s.scrollIntoView({block:"nearest"})}
+}
+function selRow(id){selId=id;document.querySelectorAll("#cartList .cart-row").forEach(r=>r.classList.toggle("sel",r.dataset.id===id))}
+function moveSel(d){const c=cur();if(!c.items.length)return;let i=c.items.findIndex(x=>x.productId===selId);i=Math.max(0,Math.min(c.items.length-1,(i<0?c.items.length-1:i)+d));selRow(c.items[i].productId);const r=document.querySelector("#cartList .cart-row.sel");if(r)r.scrollIntoView({block:"nearest"})}
+function editField(f){
+  const c=cur();if(!c.items.length||!selId){toast("No item selected",true);return}
+  const n=document.querySelector(`#cartList .ced[data-id="${selId}"][data-f="${f}"]`);if(n){n.focus();n.select()}
+}
+function removeSelected(){
+  const c=cur(),i=c.items.findIndex(x=>x.productId===selId);if(i<0){toast("No item selected",true);return}
+  const nm=c.items[i].name;c.items.splice(i,1);selId=c.items.length?c.items[Math.min(i,c.items.length-1)].productId:null;
+  saveBills();renderBilling();toast(nm+" removed");focusScanNow();
+}
+// save one edited cell: validate, update the line, recalculate. Returns nothing; shows a message and restores the old value if it is not valid
+function commitCell(t,o){
+  o=o||{};const c=cur(),it=c.items.find(x=>x.productId===t.dataset.id);if(!it)return;
+  const f=t.dataset.f,raw=t.value.trim().replace(/,/g,""),was=Number(f==="qty"?it.qty:it[f]);let n=NaN,bad="";
+  if(/^-/.test(raw))bad="Value cannot be negative";
+  else if(/^(\d+\.?\d*|\.\d+)$/.test(raw))n=Number(raw);else bad="Enter a valid number";
+  if(!bad){
+    if(f==="qty"){
+      if(it.unit==="kg"){n=Math.round(n*1000)/1000;if(!(n>0)||n>99999)bad="Quantity must be between 0.001 and 99999"}
+      else if(!Number.isInteger(n)||n<1||n>99999)bad="Quantity must be a whole number (1 or more)";
+    }else{n=Math.round(n*100)/100;if(n>9999999)bad="Amount is too large"}
+  }
+  if(bad){t.value=t.dataset.orig;toast(bad,true);if(o.enter){t.focus();t.select()}return}
+  if(n===was){t.value=t.dataset.orig;if(o.enter)focusScanNow();return}
+  it[f]=n;if(f==="price")it.pe=true;selId=it.productId;
+  saveBills();renderBilling();
+  const pr=products.find(x=>x.id===it.productId);
+  if(f==="qty"&&pr&&n>pr.qty)toast("Only "+fmtQty(pr.qty,pr.unit)+" in stock",true);
+  else if((f==="price"||f==="mrp")&&it.mrp>0&&it.price>it.mrp)toast("Selling price is above the MRP",true);
+  if(o.enter)focusScanNow();
+  else if(o.next){const nx=document.querySelector(`#cartList .ced[data-id="${o.next.id}"][data-f="${o.next.f}"]`);if(nx)nx.focus()}
+}
+(function(){
+  const cl=$("cartList"),sb=$("billBarcode");
+  cl.addEventListener("focusin",e=>{const t=e.target;if(t.classList&&t.classList.contains("ced"))selRow(t.dataset.id)});
+  // a click on a cell selects its whole value, so typing replaces it (Tab and F3/F4 already do this)
+  cl.addEventListener("mousedown",e=>{const t=e.target;if(t.classList&&t.classList.contains("ced")&&document.activeElement!==t){e.preventDefault();t.focus();t.select()}});
+  cl.addEventListener("focusout",e=>{const t=e.target;if(!t.classList||!t.classList.contains("ced"))return;const r=e.relatedTarget;commitCell(t,{next:r&&r.classList&&r.classList.contains("ced")?{id:r.dataset.id,f:r.dataset.f}:null})});
+  cl.addEventListener("keydown",e=>{const t=e.target;if(e.key==="Enter"&&t.classList&&t.classList.contains("ced")){e.preventDefault();commitCell(t,{enter:true})}});
+  cl.addEventListener("click",e=>{const r=e.target.closest(".cart-row");if(!r||e.target.closest(".xbtn"))return;selRow(r.dataset.id);if(!e.target.classList.contains("ced"))focusScan()});
+  // scanner / Enter: one add per Enter, never on key-repeat
+  sb.addEventListener("keydown",e=>{if(e.key!=="Enter")return;e.preventDefault();if(e.repeat||e.isComposing)return;addByBarcode()});
+})();
+const billingActive=()=>$("billing").classList.contains("active");
+function topModal(){let t=null,z=-1;document.querySelectorAll(".modal-backdrop.show").forEach(m=>{const v=+getComputedStyle(m).zIndex||0;if(v>=z){z=v;t=m}});return t}
+function closeModal(m){
+  if(m.id==="weighModal")closeWeigh();else if(m.id==="scannerModal")stopScanner();else if(m.id==="settingsModal")closeSettings();else m.classList.remove("show");
+  if(billingActive())setTimeout(focusScanNow,30);
+}
+document.addEventListener("keydown",e=>{
+  const k=e.key,inBill=billingActive(),m=topModal();
+  if(k==="Escape"&&m&&(inBill||m.id==="settingsModal")){e.preventDefault();closeModal(m);return}
+  if(!inBill||m||e.ctrlKey||e.metaKey||e.altKey)return;
+  const t=e.target,inCell=!!(t.classList&&t.classList.contains("ced")),inScan=t.id==="billBarcode";
+  const typing=/INPUT|TEXTAREA|SELECT/.test(t.tagName)&&!(inScan&&t.value==="");
+  if(k==="F2"){e.preventDefault();focusScanNow()}
+  else if(k==="F3"){e.preventDefault();editField("price")}
+  else if(k==="F4"){e.preventDefault();editField("qty")}
+  else if(k==="F9"){e.preventDefault();completeSale()}
+  else if(k==="Delete"){if(typing)return;e.preventDefault();removeSelected()}
+  else if(k==="ArrowDown"||k==="ArrowUp"){if(inCell||(typing&&!inScan))return;e.preventDefault();moveSel(k==="ArrowDown"?1:-1)}
+  else if(k==="Escape"){
+    e.preventDefault();
+    if(inCell){t.value=t.dataset.orig;focusScanNow()}          // cancel the edit: original value stays
+    else if(inScan&&t.value)t.value="";
+    else focusScanNow();
+  }
+},true);
+
+/* ===== PASSWORD (Settings + Lock) ===== */
+let pwEnabled=false;
+async function authPost(path,body){
+  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
+  let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j};
+}
+async function openSettings(){
+  ["pwCur","pwNew","pwNew2"].forEach(id=>$(id).value="");$("pwMsg").textContent="";
+  try{pwEnabled=!!(await (await fetch("/api/auth/status")).json()).enabled}catch(e){}
+  $("pwState").textContent=pwEnabled?"Password protection is ON. Change it below.":"No password is set yet. Set one to protect the POS.";
+  $("pwCur").style.display=pwEnabled?"":"none";
+  $("settingsModal").classList.add("show");setTimeout(()=>(pwEnabled?$("pwCur"):$("pwNew")).focus(),50);
+}
+function closeSettings(){$("settingsModal").classList.remove("show");if(billingActive())setTimeout(focusScanNow,30)}
+async function savePassword(){
+  const msg=(t,ok)=>{const e=$("pwMsg");e.textContent=t;e.style.color=ok?"var(--green)":"var(--red)"};
+  const cur=$("pwCur").value,a=$("pwNew").value,b=$("pwNew2").value;
+  if(pwEnabled&&!cur)return msg("Enter the current password");
+  if(a.length<4)return msg("New password must be at least 4 characters");
+  if(a!==b)return msg("The two new passwords do not match");
+  try{
+    const r=await authPost("/api/auth/password",{current:cur,next:a});
+    if(!r.ok)return msg(r.j.error||"Could not save the password");
+    pwEnabled=true;["pwCur","pwNew","pwNew2"].forEach(id=>$(id).value="");$("pwCur").style.display="";
+    $("pwState").textContent="Password protection is ON. Change it below.";msg("Password saved. Other devices will need to log in again.",true);
+  }catch(e){msg("Cannot reach the POS server")}
+}
+async function lockPos(){
+  try{const r=await authPost("/api/auth/logout");
+    if(r.j.enabled===false){toast("No password is set. Set one in Settings first.",true);return}
+    location.reload();
+  }catch(e){toast("Cannot reach the POS server",true)}
+}
 
 /* ===== INIT ===== */
 bills=bills.filter(b=>b&&Array.isArray(b.items));
