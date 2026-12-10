@@ -1,0 +1,12 @@
+{
+  "name": "stockdesk-pos",
+  "version": "1.0.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "express": "^4.19.2",
+    "html5-qrcode": "^2.3.8",
+    "qrcode-generator": "^1.4.4"
+  }
+}
