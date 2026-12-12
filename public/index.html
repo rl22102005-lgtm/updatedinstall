@@ -515,7 +515,7 @@ body.pos .app{max-width:none;padding:0}
   <div class="field"><label>Profit (%)</label><input id="giProfit" type="number" inputmode="decimal" step="0.01" oninput="gstProfit()"></div>
   <div class="field"><label>Sale Price (₹)</label><input id="giSell" type="number" inputmode="decimal" min="0" step="0.01" oninput="gstItemCalc()"></div>
   <div class="field"><label>MRP (₹)</label><input id="giMrp" type="number" inputmode="decimal" min="0" step="0.01" oninput="gstItemCalc()"></div>
-  <div class="field"><label>Scheme Discount (%)</label><input id="giScheme" type="number" inputmode="decimal" min="0" max="100" step="0.01" value="0" oninput="gstItemCalc()"></div>
+  <div class="field"><label>Scheme Discount</label><div class="barcode-row"><input id="giScheme" type="number" inputmode="decimal" min="0" step="any" value="0" oninput="gstItemCalc()"><select id="giSchemeType" style="width:80px" onchange="gstItemCalc()"><option value="pct">%</option><option value="amt">₹</option></select></div><small class="muted" id="giSchemeHint"></small></div>
  </div>
  <div style="display:flex;justify-content:space-between;margin-top:12px"><span class="muted">Total with tax</span><span class="big" id="giTotal">₹0.00</span></div>
  <div class="modal-actions"><button type="button" class="btn secondary" onclick="$('gstItemModal').classList.remove('show')">Cancel</button><button type="submit" class="btn green">Add to bill</button></div></form>
@@ -951,7 +951,7 @@ function renderHistory(){
       <div class="right"><strong>${money(s.total)}</strong></div></div>
       <div class="card-actions"><button class="btn secondary small" onclick="showInvoice('${s.id}')">View / Print</button></div></div>`).join(""):`<div class="empty">No sales found.</div>`;
 }
-const SHOP={name:"NICE MART",lines:["MUBARAK BUILDING","OOTTY ROAD, MEPPADI, WAYANAD"],mob:"9778523429, 9744231236",gstin:"32HJSPP8491Q1ZT",counter:"1",cashier:""}; // fill counter / cashier to print them on the bill
+const SHOP={name:"NICE MART",lines:["MUBARAK BUILDING","OOTTY ROAD, MEPPADI, WAYANAD"],mob:"9946493270, 9744231236",gstin:"32HJSPP8491Q1ZT",counter:"1",cashier:""}; // fill counter / cashier to print them on the bill
 const ROUND_OFF=true; // round bill total to the nearest rupee
 function inWords(amount){
   const a=["","ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","EIGHT","NINE","TEN","ELEVEN","TWELVE","THIRTEEN","FOURTEEN","FIFTEEN","SIXTEEN","SEVENTEEN","EIGHTEEN","NINETEEN"],b=["","","TWENTY","THIRTY","FORTY","FIFTY","SIXTY","SEVENTY","EIGHTY","NINETY"];
@@ -1086,7 +1086,11 @@ let gstBills=load(GST_KEY,[]),gstWork=null,gstMode="new",gstEd=null,gstPreId="",
 const saveGst=()=>localStorage.setItem(GST_KEY,JSON.stringify(gstBills));
 const g2=v=>Math.round((Number(v)+Number.EPSILON)*100)/100,gf=v=>g2(v).toFixed(2),r3=v=>Math.round(v*1000)/1000;
 const gSup=id=>suppliers.find(x=>x.id===id);
-const gBase=i=>g2(i.qty*i.rate*(1-(i.scheme||0)/100));
+const gGross=i=>i.qty*i.rate;
+const gSchemeAmt=i=>i.schemeAmt>0?Math.min(i.schemeAmt,gGross(i)):gGross(i)*(i.scheme||0)/100; // rupees saved on this line
+const gBase=i=>i.schemeAmt>0?g2(Math.max(0,gGross(i)-i.schemeAmt)):g2(gGross(i)*(1-(i.scheme||0)/100));
+const gSchemePct=i=>i.schemeAmt>0?(gGross(i)>0?Math.min(100,i.schemeAmt/gGross(i)*100):0):(i.scheme||0);
+const gSchemeTxt=i=>i.schemeAmt>0?" − ₹"+gf(gSchemeAmt(i))+" scheme":(i.scheme?" − "+i.scheme+"% scheme":"");
 const gDate=d=>String(d).split("-").reverse().join("/");
 const gQty=(q,u)=>u==="kg"?(+Number(q).toFixed(3))+" kg":q;
 const gstDup=(sid,no,except)=>gstBills.find(b=>b.supplierId===sid&&b.supplierBillNumber.toLowerCase()===no.toLowerCase()&&b.id!==except);
@@ -1148,7 +1152,7 @@ function gstRender(){
   const w=gstWork;if(!w)return;const c=gstCalc(w);
   $("geTitle").textContent=w.pid;$("geSub").textContent=w.supplierNameSnapshot+" · Bill "+w.supplierBillNumber+" · "+gDate(w.billDate);
   $("geItems").innerHTML=w.items.length?w.items.map((i,n)=>`<div class="card item cartrow" style="padding:12px"><div><div class="name">${esc(i.name)} ${i.productId?"":'<span class="chip warn">New</span>'}</div>
-    <small>${i.itemCode?"Code "+esc(i.itemCode)+" · ":""}${esc(i.barcode||"no barcode")}</small><small>${gQty(i.qty,i.unit)} × ${money(i.rate)}${i.scheme?" − "+i.scheme+"% scheme":""} · GST ${i.tax}%${i.cess?" + cess "+i.cess+"%":""}</small><small>MRP ${money(i.mrp)} · Sale ${money(i.sellPrice||0)} · Profit ${i.profit||0}% · With tax ${money(c.lines[n].total)}</small></div>
+    <small>${i.itemCode?"Code "+esc(i.itemCode)+" · ":""}${esc(i.barcode||"no barcode")}</small><small>${gQty(i.qty,i.unit)} × ${money(i.rate)}${gSchemeTxt(i)} · GST ${i.tax}%${i.cess?" + cess "+i.cess+"%":""}</small><small>MRP ${money(i.mrp)} · Sale ${money(i.sellPrice||0)} · Profit ${i.profit||0}% · With tax ${money(c.lines[n].total)}</small></div>
     <div class="ctl"><strong>${money(c.lines[n].base)}</strong><button class="btn secondary small" onclick="gstItemModal(gstWork.items[${n}])">Edit</button><button class="btn danger small" onclick="gstWork.items.splice(${n},1);gstRender()">✕</button></div></div>`).join(""):'<div class="empty">No items yet. Scan or search a product.</div>';
   const row=(l,v)=>`<div class="summary-line"><span class="muted">${l}</span><strong>${v}</strong></div>`;
   $("geTotals").innerHTML=row("Items",w.items.length)+row("Subtotal",money(c.subtotal))+(c.discount>0?row("Discount","−"+money(c.discount)):"")+row("Taxable amount",money(c.taxableAmount))
@@ -1182,14 +1186,23 @@ function gstItemModal(it,pre){
   gstEd=it||null;const s=it||pre||{},linked=!!s.productId;gstPreId=s.productId||"";
   $("gstItemForm").reset();
   $("giName").value=s.name||"";$("giBarcode").value=s.barcode||"";$("giUnit").value=s.unit||"pcs";
-  $("giCode").value=s.itemCode||"";$("giSl").value=it?gstWork.items.indexOf(it)+1:gstWork.items.length+1;$("giScheme").value=s.scheme||0;$("giQty").value=s.qty??"";$("giRate").value=s.rate??"";$("giMrp").value=s.mrp||"";$("giTax").value=s.tax??0;$("giCess").value=s.cess||0;$("giSell").value=s.sellPrice||"";
+  $("giCode").value=s.itemCode||"";$("giSl").value=it?gstWork.items.indexOf(it)+1:gstWork.items.length+1;$("giScheme").value=s.schemeAmt>0?s.schemeAmt:(s.scheme||0);$("giSchemeType").value=s.schemeAmt>0?"amt":"pct";$("giQty").value=s.qty??"";$("giRate").value=s.rate??"";$("giMrp").value=s.mrp||"";$("giTax").value=s.tax??0;$("giCess").value=s.cess||0;$("giSell").value=s.sellPrice||"";
   $("giName").readOnly=linked;$("giBarcode").readOnly=linked;$("giUnit").disabled=linked;
   $("giQty").step=$("giUnit").value==="kg"?"any":"1";$("giTitle").textContent=linked?"Purchase details":"New product";
   gstItemCalc();$("gstItemModal").classList.add("show");setTimeout(()=>$("giQty").focus(),60);
 }
-const gNet=()=>(Number($("giRate").value)||0)*(1-(Number($("giScheme").value)||0)/100);
+const gNet=()=>{ // net rate per unit after the scheme
+  const r=Number($("giRate").value)||0,q=Number($("giQty").value)||0,v=Number($("giScheme").value)||0;
+  return $("giSchemeType").value==="amt"?(q>0?Math.max(0,r-v/q):r):r*(1-v/100);
+};
+function gSchemeHint(){
+  const r=Number($("giRate").value)||0,q=Number($("giQty").value)||0,v=Number($("giScheme").value)||0,e=$("giSchemeHint"),g=q*r;
+  if(!(v>0)){e.textContent="";return}
+  if(!(g>0)){e.textContent="Enter quantity and rate to see the saving";return}
+  e.textContent=$("giSchemeType").value==="amt"?(v>g?"More than the item total":"= "+g2(v/g*100)+"% off · item total "+money(g-v)):"Saves "+money(g*v/100)+" · item total "+money(g*(1-v/100));
+}
 function gstLine(){
-  const net=gNet(),q=Number($("giQty").value)||0,m=Number($("giMrp").value)||0;
+  gSchemeHint();const net=gNet(),q=Number($("giQty").value)||0,m=Number($("giMrp").value)||0;
   $("giTotalF").value=q>0?g2(q*net).toFixed(2):"";$("giTotal").textContent=money(q*net*(1+(Number($("giTax").value)||0)/100+(Number($("giCess").value)||0)/100));
 }
 function gstItemCalc(){ // sale price is the anchor: profit % follows rate / scheme / sale price
@@ -1205,16 +1218,19 @@ $("gstItemForm").addEventListener("submit",e=>{
   e.preventDefault();const w=gstWork;if(!w)return;
   const o={name:$("giName").value.trim(),barcode:$("giBarcode").value.trim(),unit:$("giUnit").value,qty:Number($("giQty").value),rate:Number($("giRate").value),
     mrp:Number($("giMrp").value)||0,tax:Number($("giTax").value)||0,cess:Number($("giCess").value)||0,sellPrice:Number($("giSell").value)||0,
-    itemCode:$("giCode").value.trim(),scheme:Number($("giScheme").value)||0};
-  const net=o.rate*(1-o.scheme/100);o.profit=net>0&&o.sellPrice>0?g2((o.sellPrice-net)/net*100):0;
-  if(!o.name||!(o.qty>0)||(o.unit!=="kg"&&!Number.isInteger(o.qty))||$("giRate").value===""||!(o.rate>=0)||o.mrp<0||o.tax<0||o.tax>100||o.cess<0||o.cess>100||o.scheme<0||o.scheme>100||o.sellPrice<0){toast("Enter valid name, quantity, rate and tax");return}
+    itemCode:$("giCode").value.trim(),scheme:0,schemeAmt:0};
+  const sv=Number($("giScheme").value)||0,gross=o.qty*o.rate;
+  if(sv<0||($("giSchemeType").value==="pct"&&sv>100)||($("giSchemeType").value==="amt"&&sv>gross+0.005)){toast($("giSchemeType").value==="amt"?"Scheme discount cannot be more than the item total":"Scheme discount must be 0 to 100%");return}
+  if($("giSchemeType").value==="amt")o.schemeAmt=g2(sv);else o.scheme=sv;
+  const net=gross>0?gBase(o)/o.qty:o.rate;o.profit=net>0&&o.sellPrice>0?g2((o.sellPrice-net)/net*100):0;
+  if(!o.name||!(o.qty>0)||(o.unit!=="kg"&&!Number.isInteger(o.qty))||$("giRate").value===""||!(o.rate>=0)||o.mrp<0||o.tax<0||o.tax>100||o.cess<0||o.cess>100||o.sellPrice<0){toast("Enter valid name, quantity, rate and tax");return}
   o.qty=r3(o.qty);
   if(gstEd){if(gstEd.productId){o.name=gstEd.name;o.barcode=gstEd.barcode;o.unit=gstEd.unit}Object.assign(gstEd,o)}
   else{
     let pid=gstPreId;
     if(!pid&&o.barcode){const p=products.find(x=>x.barcode===o.barcode);if(p){pid=p.id;o.name=p.name;o.unit=p.unit}} // never duplicate an existing barcode
     const dup=w.items.find(x=>pid?x.productId===pid:(o.barcode&&!x.productId&&x.barcode===o.barcode));
-    if(dup){dup.qty=r3(dup.qty+o.qty);Object.assign(dup,{rate:o.rate,mrp:o.mrp,tax:o.tax,cess:o.cess,scheme:o.scheme,sellPrice:o.sellPrice,profit:o.profit,itemCode:o.itemCode||dup.itemCode});toast("Quantity increased")}
+    if(dup){const oldAmt=gSchemeAmt(dup);dup.qty=r3(dup.qty+o.qty);Object.assign(dup,{rate:o.rate,mrp:o.mrp,tax:o.tax,cess:o.cess,scheme:o.scheme,schemeAmt:o.schemeAmt,sellPrice:o.sellPrice,profit:o.profit,itemCode:o.itemCode||dup.itemCode});if(o.schemeAmt>0)dup.schemeAmt=g2(Math.min(gGross(dup),oldAmt+o.schemeAmt));toast("Quantity increased")}
     else w.items.push({productId:pid,...o});
   }
   $("gstItemModal").classList.remove("show");gstRender();if(desktop())$("geScan").focus();
@@ -1239,7 +1255,7 @@ function gstSave(){
   });
   const rec={id:w.id,pid:w.pid,supplierBillNumber:w.supplierBillNumber,supplierId:w.supplierId,supplierNameSnapshot:w.supplierNameSnapshot,supplierGSTIN:w.supplierGSTIN,billDate:w.billDate,createdAt:w.createdAt,updatedAt:new Date().toISOString(),
     taxMode:w.taxMode,interState:c.inter,discType:w.discType,discVal:Number(w.discVal)||0,
-    items:w.items.map((it,n)=>({productId:it.productId,name:it.name,barcode:it.barcode,hsn:it.hsn,unit:it.unit,qty:it.qty,rate:it.rate,mrp:it.mrp,tax:it.tax,cess:it.cess||0,sellPrice:it.sellPrice||0,itemCode:it.itemCode||"",scheme:it.scheme||0,profit:it.profit||0,amount:c.lines[n].base,
+    items:w.items.map((it,n)=>({productId:it.productId,name:it.name,barcode:it.barcode,hsn:it.hsn,unit:it.unit,qty:it.qty,rate:it.rate,mrp:it.mrp,tax:it.tax,cess:it.cess||0,sellPrice:it.sellPrice||0,itemCode:it.itemCode||"",scheme:it.schemeAmt>0?Math.round(gSchemePct(it)*10000)/10000:(it.scheme||0),schemeAmt:it.schemeAmt>0?g2(gSchemeAmt(it)):0,profit:it.profit||0,amount:c.lines[n].base,
       taxable:c.lines[n].taxable,gstAmt:c.lines[n].gstAmt,cessAmt:c.lines[n].cessAmt,lineTotal:c.lines[n].total})),
     subtotal:c.subtotal,taxableAmount:c.taxableAmount,cgst:c.cgst,sgst:c.sgst,igst:c.igst,cess:c.cess,discount:c.discount,roundOff:c.roundOff,total:c.total,roundMode:w.roundManual!=null?"manual":"auto",roundManual:w.roundManual!=null?w.roundManual:null,status:"saved"};
   const i=gstBills.findIndex(x=>x.id===w.id);if(i>=0)gstBills[i]=rec;else gstBills.push(rec);
@@ -1282,8 +1298,8 @@ function gstBillHtml(b){
   <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:10px">
    <div><b>Supplier</b><br>${esc(b.supplierNameSnapshot)}<br>${b.supplierGSTIN?"GSTIN: "+esc(b.supplierGSTIN)+"<br>":""}${s.phone?"Phone: "+esc(s.phone):""}</div>
    <div style="text-align:right"><b>Supplier Bill No:</b> ${esc(b.supplierBillNumber)}<br><b>Internal Ref:</b> ${esc(b.pid)}<br><b>Bill Date:</b> ${gDate(b.billDate)}<br><b>Created:</b> ${new Date(b.createdAt).toLocaleString()}</div></div>
-  <table class="gt" style="font-size:10px"><thead><tr><th>Sl</th><th>Code</th><th>Item</th><th style="${R}">Qty</th><th style="${R}">Rate</th><th style="${R}">MRP</th><th style="${R}">Sch%</th><th style="${R}">Taxable</th><th style="${R}">Tax%</th><th style="${R}">Tax amt</th><th style="${R}">Cess</th><th style="${R}">Total</th></tr></thead>
-  <tbody>${b.items.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.itemCode||"")}</td><td>${esc(i.name)}</td><td style="${R}">${gQty(i.qty,i.unit)}</td><td style="${R}">${gf(i.rate)}</td><td style="${R}">${gf(i.mrp)}</td><td style="${R}">${i.scheme||0}</td><td style="${R}">${gf(i.taxable)}</td><td style="${R}">${i.tax}</td><td style="${R}">${gf(i.gstAmt)}</td><td style="${R}">${gf(i.cessAmt)}</td><td style="${R}">${gf(i.lineTotal)}</td></tr>`).join("")}</tbody></table>
+  <table class="gt" style="font-size:10px"><thead><tr><th>Sl</th><th>Code</th><th>Item</th><th style="${R}">Qty</th><th style="${R}">Rate</th><th style="${R}">MRP</th><th style="${R}">Scheme</th><th style="${R}">Taxable</th><th style="${R}">Tax%</th><th style="${R}">Tax amt</th><th style="${R}">Cess</th><th style="${R}">Total</th></tr></thead>
+  <tbody>${b.items.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.itemCode||"")}</td><td>${esc(i.name)}</td><td style="${R}">${gQty(i.qty,i.unit)}</td><td style="${R}">${gf(i.rate)}</td><td style="${R}">${gf(i.mrp)}</td><td style="${R}">${i.schemeAmt>0?"₹"+gf(i.schemeAmt):(i.scheme||0)+"%"}</td><td style="${R}">${gf(i.taxable)}</td><td style="${R}">${i.tax}</td><td style="${R}">${gf(i.gstAmt)}</td><td style="${R}">${gf(i.cessAmt)}</td><td style="${R}">${gf(i.lineTotal)}</td></tr>`).join("")}</tbody></table>
   <div style="width:260px;max-width:100%;margin:10px 0 0 auto">${row("Subtotal",gf(b.subtotal))}${b.discount>0?row("Discount","-"+gf(b.discount)):""}${row("Taxable amount",gf(b.taxableAmount))}
    ${b.interState?row("IGST",gf(b.igst)):row("CGST",gf(b.cgst))+row("SGST",gf(b.sgst))}${b.cess>0?row("Cess",gf(b.cess)):""}${b.roundOff?row("Round off",(b.roundOff<0?"-":"+")+gf(Math.abs(b.roundOff))):""}
    ${row("Final purchase total",gf(b.total),"font-size:16px;font-weight:800;border-top:1px solid #000;margin-top:4px;padding-top:5px")}</div>
