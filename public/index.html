@@ -196,9 +196,15 @@ body.pos .app{max-width:none;padding:0}
 .cq{display:flex;align-items:center;gap:4px}.cq .u{font-size:12px;color:var(--muted)}
 .keyhint{font-size:12px;color:var(--muted);margin-top:8px}.keyhint b{background:#ececE8;color:#333;border-radius:5px;padding:1px 6px;font-weight:650;margin-right:2px}
 .hdr-actions{display:flex;gap:8px}
+.ced.cname{text-align:left;font-weight:700;padding:6px 8px}
+.ced.ctax{width:54px;padding:2px 6px;font-size:12px;display:inline-block}
+.ctaxrow{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-top:3px}
+.chip-c{background:#fdf3d8;color:#8a6410;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700}
+#customBtn{white-space:nowrap}
 .toast.bad{background:var(--red)}
 @media(max-width:800px){
   .keyhint,.cart-row .cbar,.pos-top button[onclick="toggleFs()"]{display:none}
+  #customBtn .lg{display:none}#customBtn{padding:0 12px}
   .cart-row{grid-template-columns:1fr 1fr 1fr 34px;grid-template-areas:"i i i x" "m p q q" "a a a a"}
   .cart-row .cell::before{display:block;content:attr(data-l);font-size:11px;color:var(--muted);margin-bottom:2px}
   .cart-row .cell:nth-of-type(1){grid-area:m}.cart-row .cell:nth-of-type(2){grid-area:p}.cart-row .cq{grid-area:q;display:block}
@@ -245,9 +251,10 @@ body.pos .app{max-width:none;padding:0}
       <div class="scan-row">
         <input id="billBarcode" placeholder="Scan barcode / item code   (F2)" autocomplete="off" autocapitalize="off" spellcheck="false">
         <button class="btn" data-cam onclick="startScanner('bill')">📷</button>
+        <button class="btn secondary" id="customBtn" onclick="openCustom()" title="Add a product that is not in stock (F8)">+ Custom<span class="lg"> product</span></button>
         <div class="suggest" id="suggest"></div>
       </div>
-      <div class="keyhint"><b>F2</b>Scan <b>↑↓</b>Select <b>F3</b>Price <b>F4</b>Qty <b>Del</b>Remove <b>F9</b>Pay <b>Esc</b>Cancel</div>
+      <div class="keyhint"><b>F2</b>Scan <b>↑↓</b>Select <b>F3</b>Price <b>F4</b>Qty <b>Del</b>Remove <b>F8</b>Custom <b>F9</b>Pay <b>Esc</b>Cancel</div>
       <div class="cart">
         <div class="cart-head"><span>Barcode</span><span>Item</span><span>MRP</span><span>Price</span><span>Qty</span><span>Total</span><span></span></div>
         <div id="cartList"></div>
@@ -266,7 +273,7 @@ body.pos .app{max-width:none;padding:0}
       <div class="lines">
         <div class="summary-line"><span class="muted">Items</span><strong id="billItemCount">0</strong></div>
         <div class="summary-line"><span class="muted">Subtotal</span><strong id="billSubtotal">₹0.00</strong></div>
-        <div class="summary-line"><span class="muted">Tax</span><strong id="billTax">₹0.00</strong></div>
+        <div class="summary-line"><span class="muted">Tax (included)</span><strong id="billTax">₹0.00</strong></div>
         <div class="summary-line" id="discLine" style="display:none"><span class="muted" id="discLabel">Discount</span><strong id="billDisc" style="color:var(--green)">−₹0.00</strong></div>
         <div class="summary-line" id="roLine" style="display:none"><span class="muted">Round off</span><strong id="billRo"></strong></div>
       </div>
@@ -357,7 +364,7 @@ body.pos .app{max-width:none;padding:0}
       </div>
       <div class="field"><label id="lPurchase">Purchase Price (₹)</label><input id="pPurchase" type="number" inputmode="decimal" min="0" step="0.01" value="0"></div>
       <div class="field"><label>MRP (₹)</label><input id="pMrp" type="number" inputmode="decimal" min="0" step="0.01"></div>
-      <div class="field"><label id="lPrice">Selling Price (₹) *</label><input id="pPrice" type="number" inputmode="decimal" min="0" step="0.01" required></div>
+      <div class="field"><label id="lPrice">Selling Price (₹, incl. tax) *</label><input id="pPrice" type="number" inputmode="decimal" min="0" step="0.01" required></div>
       <div class="field"><label>Tax (%)</label><input id="pTax" type="number" inputmode="decimal" min="0" max="100" step="0.01" value="0"></div>
       <div class="field"><label id="lQty">Quantity *</label><input id="pQty" type="number" inputmode="decimal" min="0" step="1" required value="0"></div>
       <div class="field"><label>Supplier</label><select id="pSupplier" onchange="supChange(this)"></select></div>
@@ -452,6 +459,19 @@ body.pos .app{max-width:none;padding:0}
     <button class="btn secondary" onclick="closeSettings()">Close</button>
     <button class="btn green" onclick="savePassword()">Save password</button>
   </div>
+</div></div>
+<div class="modal-backdrop" id="customModal" style="z-index:46"><div class="modal">
+  <h2>Add Custom Product</h2>
+  <div class="sub" style="margin:-10px 0 14px">Only for this bill. It is not added to stock and stock is not reduced.</div>
+  <form id="customForm"><div class="form-grid">
+    <div class="field full"><label>Product name *</label><input id="cuName" required maxlength="80" autocomplete="off"></div>
+    <div class="field"><label>Quantity *</label><input id="cuQty" type="number" inputmode="decimal" min="0" step="any" value="1" required></div>
+    <div class="field"><label>Unit</label><select id="cuUnit"><option value="pcs">pcs</option><option value="kg">kg</option></select></div>
+    <div class="field"><label>Unit price (₹, incl. tax) *</label><input id="cuPrice" type="number" inputmode="decimal" min="0" step="0.01" required></div>
+    <div class="field"><label>Tax (% included)</label><input id="cuTax" type="number" inputmode="decimal" min="0" max="100" step="0.01" value="0"></div>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px"><span class="muted">Line total</span><span class="big" id="cuTotal">₹0.00</span></div>
+  <div class="modal-actions"><button type="button" class="btn secondary" onclick="closeCustom()">Cancel</button><button type="submit" class="btn green">Add to bill</button></div></form>
 </div></div>
 <div class="modal-backdrop" id="weighModal" style="z-index:45">
 <div class="modal">
@@ -588,11 +608,14 @@ function saveCustomer(){const c=cur();c.name=$("customerName").value;c.phone=$("
 function savePayment(){cur().payment=$("paymentMethod").value;saveBills()}
 function billTotals(b){
   let sub=0,tax=0,count=0,mrp=0;
-  b.items.forEach(i=>{const l=i.price*i.qty;sub+=l;tax+=l*i.tax/100;mrp+=(i.mrp||i.price)*i.qty;count+=i.unit==="kg"?1:i.qty});
+  // The price on every line (stock or custom) is the FINAL price and already contains its tax.
+  // Tax is only worked out as a breakup (included in the price); it is never added on top.
+  b.items.forEach(i=>{const l=i.price*i.qty,tr=Number(i.tax)||0;sub+=l;tax+=l*tr/(100+tr);mrp+=(i.mrp||i.price)*i.qty;count+=i.unit==="kg"?1:i.qty});
   const cp=coupons.find(x=>x.id===b.couponId&&x.active!==false),pct=cp?cp.pct:0;
-  const base=sub+tax,cd=base*pct/100,v=Math.max(0,Number(b.discVal)||0);
+  const base=sub,cd=base*pct/100,v=Math.max(0,Number(b.discVal)||0);
   const md=b.discType==="amt"?v:base*Math.min(v,100)/100;
   const discount=Math.min(base,cd+md),r=applyRound(base-discount,b.roundManual);
+  if(base>0)tax=tax*(base-discount)/base; // tax contained in what the customer actually pays
   return{subtotal:sub,tax,discount,couponDiscount:cd,manualDiscount:discount-cd,pct,code:cp?cp.code:"",couponId:cp?cp.id:"",mrpTotal:mrp,rounding:r.roundOff,roundOff:r.roundOff,beforeRound:r.before,total:r.total,count};
 }
 function saveRecv(){cur().received=$("recvVal").value;saveBills();renderBilling()}
@@ -716,8 +739,8 @@ function finalizeSale(){
   const t=billTotals(c);
   const bill={id:makeId(),invoice:nextInvoice(),date:new Date().toISOString(),
     customerName:c.name.trim(),customerPhone:c.phone.trim(),payment:c.payment,
-    items:c.items.map(i=>({productId:i.productId,name:i.name,barcode:i.barcode,unit:i.unit||"pcs",mrp:i.mrp||i.price,price:i.price,tax:i.tax,qty:i.qty,lineTotal:i.price*i.qty,taxAmount:i.price*i.qty*i.tax/100})),
-    subtotal:t.subtotal,tax:t.tax,total:t.total,couponId:t.couponId,couponCode:t.code,couponPct:t.pct,discount:t.discount,couponDiscount:t.couponDiscount,rounding:t.rounding,roundOff:t.roundOff,roundMode:c.roundManual!=null&&String(c.roundManual)!==""?"manual":"auto",beforeRound:t.beforeRound,received:calcReceived(c,t),discType:c.discType||"pct",discVal:Number(c.discVal)||0};
+    items:c.items.map(i=>({productId:i.productId,name:i.name,barcode:i.barcode,unit:i.unit||"pcs",mrp:i.mrp||i.price,price:i.price,tax:i.tax,qty:i.qty,lineTotal:i.price*i.qty,taxAmount:i.price*i.qty*(Number(i.tax)||0)/(100+(Number(i.tax)||0)),custom:!!i.custom})),
+    taxIncl:true,subtotal:t.subtotal,tax:t.tax,total:t.total,couponId:t.couponId,couponCode:t.code,couponPct:t.pct,discount:t.discount,couponDiscount:t.couponDiscount,rounding:t.rounding,roundOff:t.roundOff,roundMode:c.roundManual!=null&&String(c.roundManual)!==""?"manual":"auto",beforeRound:t.beforeRound,received:calcReceived(c,t),discType:c.discType||"pct",discVal:Number(c.discVal)||0};
   c.items.forEach(i=>{const p=products.find(x=>x.id===i.productId);if(p)p.qty=Math.max(0,Math.round((p.qty-i.qty)*1000)/1000)});
   sales.unshift(bill);
   bills=bills.filter(b=>b.id!==c.id);
@@ -822,7 +845,7 @@ function renderCoupons(){
 function applyUnit(){
   const kg=$("pUnit").value==="kg";
   $("lPurchase").textContent=kg?"Purchase Price per kg (₹)":"Purchase Price (₹)";
-  $("lPrice").textContent=kg?"Selling Price per kg (₹) *":"Selling Price (₹) *";
+  $("lPrice").textContent=kg?"Selling Price per kg (₹, incl. tax) *":"Selling Price (₹, incl. tax) *";
   $("lQty").textContent=kg?"Stock (kg) *":"Quantity *";
   $("pQty").step=kg?"any":"1";
 }
@@ -966,13 +989,13 @@ function showInvoice(id){
   const s=sales.find(x=>x.id===id);if(!s)return;
   const r2=v=>Math.round(v*100)/100,f=v=>Number(v).toFixed(2),d=new Date(s.date);
   // spread any bill-level discount (code / extra) over the items so the table adds up
-  const base=s.subtotal+s.tax,k=base>0?(base-(s.discount||0))/base:1;
+  const incl=!!s.taxIncl,base=incl?s.subtotal:s.subtotal+s.tax,k=base>0?(base-(s.discount||0))/base:1;
   const L=s.items.map(i=>{const mrp=Math.max(i.mrp||i.price,i.price),amt=r2(i.lineTotal*k);return{...i,mrp,amt,dis:r2(mrp*i.qty-amt)}});
   const tValue=r2(L.reduce((a,l)=>a+l.amt,0)),mrpTotal=r2(L.reduce((a,l)=>a+l.mrp*l.qty,0));
   const totalDisc=r2(mrpTotal-tValue),qty=+L.reduce((a,l)=>a+l.qty,0).toFixed(3);
   const groups={};L.forEach(l=>{if(l.tax>0)groups[l.tax]=(groups[l.tax]||0)+l.amt});
-  const taxRows=Object.keys(groups).map(r=>({r,on:r2(groups[r]),t:r2(groups[r]*r/100)}));
-  const taxTotal=r2(taxRows.reduce((a,t)=>a+t.t,0)),ro=s.roundOff!=null?r2(s.roundOff):r2(s.total-(tValue+taxTotal));
+  const taxRows=Object.keys(groups).map(r=>incl?{r,on:r2(groups[r]*100/(100+ +r)),t:r2(groups[r]*r/(100+ +r)),incl:true}:{r,on:r2(groups[r]),t:r2(groups[r]*r/100)});
+  const taxTotal=incl?0:r2(taxRows.reduce((a,t)=>a+t.t,0)),ro=s.roundOff!=null?r2(s.roundOff):r2(s.total-(tValue+taxTotal));
   const received=s.received!=null?s.received:s.total,bal=r2(s.total-received);
   const name=s.customerName&&s.customerName!=="Walk-in Customer"?s.customerName:"";
   const R="text-align:right",hr='<div style="border-top:1px dashed #000;margin:4px 0"></div>';
@@ -993,7 +1016,7 @@ function showInvoice(id){
     <div style="margin-top:6px">
       ${row("No of Item",L.length)}${row("Total Qty",qty)}${row("T.Value",f(tValue))}
       ${totalDisc>0?row("Discount",f(totalDisc)):""}
-      ${taxRows.map(t=>row("Tax "+t.r+"% on "+f(t.on),f(t.t))).join("")}
+      ${taxRows.map(t=>row((t.incl?"Incl. Tax ":"Tax ")+t.r+"% on "+f(t.on),f(t.t))).join("")}
       ${s.cess>0?row("Cess",f(s.cess)):""}
       ${Math.abs(ro)>=0.01?row("Round off",(ro<0?"-":"+")+f(Math.abs(ro))):""}
     </div>
@@ -1381,8 +1404,8 @@ function renderCart(c){
     const kg=i.unit==="kg",id=i.productId,code=i.barcode||i.itemCode||"";
     const cell=(f,l,v)=>`<div class="cell" data-l="${l}"><input class="ced" data-id="${id}" data-f="${f}" data-orig="${v}" value="${v}" inputmode="decimal" autocomplete="off" spellcheck="false"></div>`;
     return `<div class="cart-row${id===selId?" sel":""}" data-id="${id}">
-      <div class="cbar" title="${esc(code)}">${esc(code)||"—"}</div>
-      <div class="ci"><div class="name">${esc(i.name)}</div><small>${i.tax?i.tax+"% tax":"No tax"}${kg?" · per kg":""}${i.pe?" · price edited":""}</small></div>
+      <div class="cbar" title="${esc(code)}">${i.custom?"Custom":(esc(code)||"—")}</div>
+      ${i.custom?`<div class="ci"><input class="ced cname" data-id="${id}" data-f="name" data-orig="${esc(i.name)}" value="${esc(i.name)}" maxlength="80" autocomplete="off" spellcheck="false"><div class="ctaxrow"><span class="chip-c">Custom</span> tax <input class="ced ctax" data-id="${id}" data-f="tax" data-orig="${fnum(i.tax,2)}" value="${fnum(i.tax,2)}" inputmode="decimal" autocomplete="off">% incl.${kg?" · per kg":""}</div></div>`:`<div class="ci"><div class="name">${esc(i.name)}</div><small>${i.tax?i.tax+"% tax incl.":"No tax"}${kg?" · per kg":""}${i.pe?" · price edited":""}</small></div>`}
       ${cell("mrp","MRP",fnum(i.mrp,2))}${cell("price","Price",fnum(i.price,2))}
       <div class="cell cq" data-l="Qty"><input class="ced" data-id="${id}" data-f="qty" data-orig="${fq(i)}" value="${fq(i)}" inputmode="decimal" autocomplete="off" spellcheck="false">${kg?'<span class="u">kg</span>':""}</div>
       <div class="camt" data-l="Total">${money(i.price*i.qty)}</div>
@@ -1404,6 +1427,14 @@ function removeSelected(){
 // save one edited cell: validate, update the line, recalculate. Returns nothing; shows a message and restores the old value if it is not valid
 function commitCell(t,o){
   o=o||{};const c=cur(),it=c.items.find(x=>x.productId===t.dataset.id);if(!it)return;
+  if(t.dataset.f==="name"){ // custom product name
+    const nm=t.value.trim().replace(/\s+/g," ");
+    if(!nm){t.value=t.dataset.orig;toast("Name cannot be empty",true);if(o.enter){t.focus();t.select()}return}
+    if(nm===it.name){t.value=t.dataset.orig;if(o.enter)focusScanNow();return}
+    it.name=nm;saveBills();renderBilling();if(o.enter)focusScanNow();
+    else if(o.next){const nx=document.querySelector(`#cartList .ced[data-id="${o.next.id}"][data-f="${o.next.f}"]`);if(nx)nx.focus()}
+    return;
+  }
   const f=t.dataset.f,raw=t.value.trim().replace(/,/g,""),was=Number(f==="qty"?it.qty:it[f]);let n=NaN,bad="";
   if(/^-/.test(raw))bad="Value cannot be negative";
   else if(/^(\d+\.?\d*|\.\d+)$/.test(raw))n=Number(raw);else bad="Enter a valid number";
@@ -1411,7 +1442,8 @@ function commitCell(t,o){
     if(f==="qty"){
       if(it.unit==="kg"){n=Math.round(n*1000)/1000;if(!(n>0)||n>99999)bad="Quantity must be between 0.001 and 99999"}
       else if(!Number.isInteger(n)||n<1||n>99999)bad="Quantity must be a whole number (1 or more)";
-    }else{n=Math.round(n*100)/100;if(n>9999999)bad="Amount is too large"}
+    }else if(f==="tax"){n=Math.round(n*100)/100;if(n>100)bad="Tax must be between 0 and 100"}
+    else{n=Math.round(n*100)/100;if(n>9999999)bad="Amount is too large"}
   }
   if(bad){t.value=t.dataset.orig;toast(bad,true);if(o.enter){t.focus();t.select()}return}
   if(n===was){t.value=t.dataset.orig;if(o.enter)focusScanNow();return}
@@ -1434,10 +1466,31 @@ function commitCell(t,o){
   // scanner / Enter: one add per Enter, never on key-repeat
   sb.addEventListener("keydown",e=>{if(e.key!=="Enter")return;e.preventDefault();if(e.repeat||e.isComposing)return;addByBarcode()});
 })();
+/* ===== CUSTOM PRODUCT (this bill only: never written to stock) ===== */
+function customCalc(){const q=Number($("cuQty").value)||0,p=Number($("cuPrice").value)||0;$("cuTotal").textContent=money(q*p)}
+function openCustom(){
+  $("customForm").reset();$("cuQty").value=1;$("cuTax").value=0;customCalc();
+  $("customModal").classList.add("show");$("cuName").focus();
+}
+function closeCustom(){$("customModal").classList.remove("show");if(billingActive())setTimeout(focusScanNow,30)}
+["cuQty","cuPrice"].forEach(id=>$(id).addEventListener("input",customCalc));
+$("customForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const name=$("cuName").value.trim().replace(/\s+/g," "),kg=$("cuUnit").value==="kg";
+  let qty=Number($("cuQty").value),price=Math.round((Number($("cuPrice").value))*100)/100,tax=Math.round((Number($("cuTax").value)||0)*100)/100;
+  if(kg)qty=Math.round(qty*1000)/1000;
+  if(!name){toast("Enter the product name",true);return}
+  if(!(qty>0)||qty>99999||(!kg&&!Number.isInteger(qty))){toast(kg?"Enter a valid quantity":"Quantity must be a whole number",true);return}
+  if($("cuPrice").value===""||!(price>=0)||price>9999999){toast("Enter a valid unit price",true);return}
+  if(!(tax>=0&&tax<=100)){toast("Tax must be between 0 and 100",true);return}
+  const c=cur(),id="c_"+makeId();  // "c_" id never matches a stock product, so stock is never touched
+  c.items.push({productId:id,custom:true,name,barcode:"",itemCode:"",unit:kg?"kg":"pcs",mrp:price,price,tax,qty});
+  selId=id;saveBills();renderBilling();$("customModal").classList.remove("show");toast(name+" added (custom)");focusScanNow();
+});
 const billingActive=()=>$("billing").classList.contains("active");
 function topModal(){let t=null,z=-1;document.querySelectorAll(".modal-backdrop.show").forEach(m=>{const v=+getComputedStyle(m).zIndex||0;if(v>=z){z=v;t=m}});return t}
 function closeModal(m){
-  if(m.id==="weighModal")closeWeigh();else if(m.id==="scannerModal")stopScanner();else if(m.id==="settingsModal")closeSettings();else m.classList.remove("show");
+  if(m.id==="weighModal")closeWeigh();else if(m.id==="scannerModal")stopScanner();else if(m.id==="settingsModal")closeSettings();else if(m.id==="customModal")closeCustom();else m.classList.remove("show");
   if(billingActive())setTimeout(focusScanNow,30);
 }
 document.addEventListener("keydown",e=>{
@@ -1449,6 +1502,7 @@ document.addEventListener("keydown",e=>{
   if(k==="F2"){e.preventDefault();focusScanNow()}
   else if(k==="F3"){e.preventDefault();editField("price")}
   else if(k==="F4"){e.preventDefault();editField("qty")}
+  else if(k==="F8"){e.preventDefault();openCustom()}
   else if(k==="F9"){e.preventDefault();completeSale()}
   else if(k==="Delete"){if(typing)return;e.preventDefault();removeSelected()}
   else if(k==="ArrowDown"||k==="ArrowUp"){if(inCell||(typing&&!inScan))return;e.preventDefault();moveSel(k==="ArrowDown"?1:-1)}
